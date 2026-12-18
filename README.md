@@ -1,13 +1,13 @@
 # Google Forms API
 
-A RESTful backend API inspired by Google Forms, built with **NestJS**, **TypeScript**, and **MongoDB (Mongoose)**. It supports user authentication, dynamic form creation with multiple question types, public form submissions, and paginated response retrieval—alongside a clear roadmap of missing features needed for full production readiness.
+A RESTful backend API inspired by Google Forms, built with **NestJS**, **TypeScript**, and **MongoDB (Mongoose)**. It supports user authentication, dynamic form creation with multiple question types, public form submissions, and paginated response retrieval.
 
 ---
 
 ## Table of Contents
 
 - [Tech Stack](#tech-stack)
-- [Feature Status Overview](#feature-status-overview)
+- [Features](#features)
 - [Project Structure](#project-structure)
 - [Getting Started](#getting-started)
   - [Prerequisites](#prerequisites)
@@ -22,7 +22,6 @@ A RESTful backend API inspired by Google Forms, built with **NestJS**, **TypeScr
   - [Submissions (`/forms`)](#submissions-forms)
 - [Supported Question Types & Settings](#supported-question-types--settings)
 - [Validation, Security & Rate Limiting](#validation-security--rate-limiting)
-- [Missing Features & Production Roadmap](#missing-features--production-roadmap)
 - [Known Codebase Quirks](#known-codebase-quirks)
 
 ---
@@ -39,16 +38,16 @@ A RESTful backend API inspired by Google Forms, built with **NestJS**, **TypeScr
 
 ---
 
-## Feature Status Overview
+## Features
 
-| Area | Implemented (✅) | Planned / Missing (🚧) |
-| :--- | :--- | :--- |
-| **Auth** | Email/password register & login, JWT guard | Refresh tokens, token blacklist/logout, Google OAuth2, password reset, email verification |
-| **Users** | User schema (`email`, `username`, `passwordHash`) | Profile endpoints (`GET/PATCH /users/me`), account deletion, role-based access |
-| **Forms** | Create, list (paginated), get by ID, update, delete | Enforce `isPublic`, open/close scheduling, collaborators/co-editors, templates & duplication |
-| **Questions** | 7 question types, required flag, options, settings schema | Server-side enforcement of `settings` (`maxLength`, file size/type, date bounds), conditional branching, grid/scale/quiz types |
-| **Submissions** | Submit form, duplicate-email guard, Base64 file support, paginated list | Dedicated `Submission` collection, cloud file storage (S3/GCS), CSV/Excel export, analytics summary, webhooks/email alerts |
-| **API & Ops** | Global `ValidationPipe`, CORS, multi-tier throttling | Swagger/OpenAPI docs, health check endpoint, Docker setup, comprehensive unit/E2E tests |
+| Area | Capabilities |
+| :--- | :--- |
+| **Auth** | Email/password registration and login with `bcrypt` hashing and JWT Bearer authentication (`AuthGuard`) |
+| **Users** | Mongoose `User` schema (`email`, `username`, `passwordHash`) |
+| **Forms** | Create, list (paginated), retrieve by `GeneratedFormId`, update, and delete forms |
+| **Questions** | 7 question types (`short_text`, `paragraph`, `multiple_choice`, `checkboxes`, `dropdown`, `file_upload`, `date`), required flag, options, and settings schema |
+| **Submissions** | Public form submission, duplicate-email guard, Base64 file upload support, and owner-only paginated submission retrieval |
+| **API & Ops** | Global `ValidationPipe`, CORS enabled, and multi-tier rate limiting via `@nestjs/throttler` |
 
 ---
 
@@ -417,48 +416,6 @@ Defined in `QuestionType` (`src/database/enums/questoinType.enum.ts`):
   - `medium`: 20 requests per 10 seconds
   - `long`: 100 requests per 60 seconds
   - Custom `@Throttle` limits on `POST /form` and `GET /form/:formId`; `@SkipThrottle()` on `/auth`.
-
----
-
-## Missing Features & Production Roadmap
-
-> **Note:** None of the features listed below are implemented yet. They represent the recommended backlog to turn this API into a complete, production-ready Google Forms platform.
-
-### 1. Authentication & User Management
-- [ ] **User Profile Module (`UserModule`):** Endpoints for `GET /users/me`, `PATCH /users/me` (username/password update), and account deletion.
-- [ ] **Refresh Tokens & Logout / Token Blacklisting:** Short-lived access tokens with refresh token rotation and revocation support.
-- [ ] **Google OAuth2 / Social Login:** Sign in with Google (error key `login_google_error` is already reserved in `errorMessages.json`).
-- [ ] **Email Verification & Password Reset:** Tokenized verification and forgot-password email flows.
-- [ ] **Auth Brute-Force Protection:** Re-enable rate limiting on `/auth/login` and `/auth/register`.
-
-### 2. Form Lifecycle, Access Control & Collaboration
-- [ ] **Enforce `isPublic` & Form Visibility:** Restrict `GET /form/:formId` and `POST /forms/:formId/submit` when `isPublic` is `false` (unless accessed by owner/collaborator or authenticated respondent).
-- [ ] **Form Open/Close Controls:** `acceptingResponses` toggle, scheduled `opensAt` / `closesAt` timestamps, and maximum response limits.
-- [ ] **Collaborators & Permissions:** Invite co-editors or read-only viewers to manage a form and view responses.
-- [ ] **Form Duplication & Templates:** `POST /form/:formId/duplicate` and reusable starter templates.
-- [ ] **Form Settings:** Custom confirmation message after submission, allow/disallow multiple submissions per respondent, and optional anonymous submissions (without requiring email).
-
-### 3. Question Types, Validation & Quiz Mode
-- [ ] **Server-Side Settings Enforcement:** Actually validate `maxLength`, `allowedFileTypes`, `maxFileSizeMB`, `minDate`, `maxDate`, and verify `answerOptions` against the question's `options` array during submission.
-- [ ] **More Question Types:** Linear scale, rating, time, multiple-choice grid, checkbox grid, and section headers/descriptions.
-- [ ] **Conditional Logic & Sections:** Section-based pagination and branching ("Go to section based on answer").
-- [ ] **Quiz Mode:** Point values, correct answers, auto-grading, and score release to respondents.
-- [ ] **Granular Question Endpoints:** `POST/PATCH/DELETE /form/:formId/questions/:questionId` and drag-and-drop reordering without replacing the entire `questions` array.
-
-### 4. Submissions, Storage & Analytics
-- [ ] **Dedicated `Submission` Collection:** Move `submissions` out of the `Form` document into its own Mongoose collection to avoid MongoDB's 16 MB document size limit and improve query performance.
-- [ ] **Object Storage for File Uploads:** Stream `file_upload` answers via `multer` to AWS S3, Google Cloud Storage, or Cloudflare R2 instead of storing Base64 strings in MongoDB.
-- [ ] **Submission Management:** `GET /forms/:formId/submissions/:submissionId`, `DELETE /forms/:formId/submissions/:submissionId`, and respondent response receipts/editing.
-- [ ] **Analytics & Aggregation:** Summary endpoint (`GET /forms/:formId/analytics`) with total responses, completion metrics, and option breakdowns.
-- [ ] **Export Responses:** Export submissions to CSV, Excel (`.xlsx`), and JSON (`GET /forms/:formId/export?format=csv`).
-- [ ] **Notifications & Webhooks:** Email notification to form owners and configurable outbound webhooks on new submissions.
-
-### 5. API Design, Testing & DevOps
-- [ ] **Swagger / OpenAPI Documentation:** Interactive API docs at `/api/docs` via `@nestjs/swagger`.
-- [ ] **Unified Route Prefix & Versioning:** Consistent `/api/v1/forms` routing (currently split between `/form` and `/forms`).
-- [ ] **Health Check & Monitoring:** `/health` endpoint with MongoDB connection check (`@nestjs/terminus`), structured logging, and request IDs.
-- [ ] **Security Hardening:** `helmet` middleware, strict environment-based CORS allowlist, and removing default `JWT_SECRET` fallback in production.
-- [ ] **Automated Tests & Containers:** Unit tests for `AuthService`, `FormService`, and `SubmitFormService`, full E2E test suite, `Dockerfile`, `docker-compose.yml`, and CI workflow.
 
 ---
 
